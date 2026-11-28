@@ -8,6 +8,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_executable(filescout)
 
 target_sources(filescout
-        PRIVATE main.cpp
-        PRIVATE scanner.hpp
-        PRIVATE scanner.cpp)
+        PRIVATE
+        main.cpp
+        scanner.hpp
+        scanner.cpp
+        searcher.hpp
+        searcher.cpp)
