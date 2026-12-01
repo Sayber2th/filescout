@@ -6,6 +6,7 @@
 #include <system_error>
 
 #include "scanner.hpp"
+#include "searcher.hpp"
 
 namespace fs = std::filesystem;
 
@@ -57,6 +58,19 @@ int main(const int argc, char* argv[])
     std::ranges::sort(items.unreadable_directories);
 
     print_printables(items);
+
+    const std::vector<search_match> matches = find_matches("/home/omkar/projects/filescout/scanner.hpp", "scan", ec);
+
+    if (ec)
+    {
+        std::cerr << ec.message() << '\n';
+        return 1;
+    }
+
+    for (const auto& match : matches)
+    {
+        std::cout << match.file_path.string() << ":" << match.line_number << ":" << match.matched_line << '\n';
+    }
 
     return 0;
 }
