@@ -4,18 +4,18 @@
 #include <vector>
 #include <cstdlib>
 #include <system_error>
+#include <string_view>
 
 #include "scanner.hpp"
-#include "searcher.hpp"
 
 namespace fs = std::filesystem;
 
 static void check_user_syntax_error(const int argc, char* argv[])
 {
-    if (argc != 2)
+    if (argc != 3 || std::string_view(argv[1]) != "scan")
     {
         std::cerr << "Wrong syntax used, please refer to the following\n"
-        << "Usage: " << argv[0] << " <folder path>\n";
+        << "Usage: " << argv[0] << " scan <folder>\n";
         std::exit(1);
     }
 }
@@ -43,7 +43,7 @@ int main(const int argc, char* argv[])
 {
     check_user_syntax_error(argc, argv);
 
-    const fs::path target_directory = argv[1];
+    const fs::path target_directory = argv[2];
     std::error_code ec;
 
     scanned_items items = scan_directory(target_directory, ec);
@@ -58,19 +58,6 @@ int main(const int argc, char* argv[])
     std::ranges::sort(items.unreadable_directories);
 
     print_printables(items);
-
-    const std::vector<search_match> matches = find_matches("/home/omkar/projects/filescout/scanner.hpp", "scan", ec);
-
-    if (ec)
-    {
-        std::cerr << ec.message() << '\n';
-        return 1;
-    }
-
-    for (const auto& match : matches)
-    {
-        std::cout << match.file_path.string() << ":" << match.line_number << ":" << match.matched_line << '\n';
-    }
 
     return 0;
 }
