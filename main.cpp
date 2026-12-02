@@ -7,15 +7,36 @@
 #include <string_view>
 
 #include "scanner.hpp"
+#include "searcher.hpp"
 
 namespace fs = std::filesystem;
 
+static void print_usage(char* argv[])
+{
+    std::cerr << "Please refer to the following command formats:\n"
+    << "To scan: " << argv[0] << " scan <folder>\n"
+    << "To search: " << argv[0] << " search <file path> <search query>\n";
+}
+
 static void check_user_syntax_error(const int argc, char* argv[])
 {
-    if (argc != 3 || std::string_view(argv[1]) != "scan")
+    if (!argv[1])
     {
-        std::cerr << "Wrong syntax used, please refer to the following\n"
-        << "Usage: " << argv[0] << " scan <folder>\n";
+        print_usage(argv);
+        std::exit(1);
+    }
+
+    if (std::string_view(argv[1]) != "scan" && std::string_view(argv[1]) != "search")
+    {
+        std::cerr << "Unidentified command used.\n";
+        print_usage(argv);
+        std::exit(1);
+    }
+
+    if ((std::string_view(argv[1]) == "scan" && argc != 3) || (std::string_view(argv[1]) == "search" && argc != 4))
+    {
+        std::cerr << "Wrong number of arguments provided.\n";
+        print_usage(argv);
         std::exit(1);
     }
 }
@@ -43,21 +64,49 @@ int main(const int argc, char* argv[])
 {
     check_user_syntax_error(argc, argv);
 
-    const fs::path target_directory = argv[2];
     std::error_code ec;
 
-    scanned_items items = scan_directory(target_directory, ec);
-
-    if (ec)
+    /*Scan logic*/
+    if (std::string_view(argv[1]) == "scan")
     {
-        std::cerr << "Cannot scan: " << target_directory.string() << '\n' << ec.message() << '\n';
-        return 1;
+        const fs::path target_directory = argv[2];
+        scanned_items items = scan_directory(target_directory, ec);
+
+        if (ec)
+        {
+            std::cerr << "Cannot scan: " << target_directory.string() << '\n' << ec.message() << '\n';
+            return 1;
+        }
+
+        std::ranges::sort(items.files);
+        std::ranges::sort(items.unreadable_directories);
+
+        print_printables(items);
     }
 
-    std::ranges::sort(items.files);
-    std::ranges::sort(items.unreadable_directories);
+    /*Search logic*/
+    else if (std::string_view(argv[1]) == "search")
+    {
+        if (std::string_view(argv[3]).empty())
+        {
+            std::cerr << "No search query provided.\n";
+            print_usage(argv);
+            return 1;
+        }
 
-    print_printables(items);
+        const std::vector<search_match> matches = find_matches(argv[2], argv[3], ec);
+
+        if (ec)
+        {
+            std::cerr << "Cannot search: " << std::string(std::string_view(argv[2])) << '\n' << ec.message() << '\n';
+            return 1;
+        }
+
+        for (const auto& match : matches)
+        {
+            std::cout << match.file_path.string() << ":" << match.line_number << ":" << match.matched_line << '\n';
+        }
+    }
 
     return 0;
 }
