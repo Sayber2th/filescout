@@ -53,7 +53,15 @@ static void print_printables(const scanned_items& items)
     if (!items.unreadable_directories.empty())
     {
         std::cerr << "The following directories are not readable:\n";
-        for (const auto &entry : items.unreadable_directories)
+        for (const auto& entry : items.unreadable_directories)
+        {
+            std::cerr << entry.string() << '\n';
+        }
+    }
+    if (!items.unidentifiable_entries.empty())
+    {
+        std::cerr << "The following entries failed:\n";
+        for (const auto& entry : items.unidentifiable_entries)
         {
             std::cerr << entry.string() << '\n';
         }

@@ -1,4 +1,5 @@
 #include <system_error>
+#include <filesystem>
 
 #include "scanner.hpp"
 
@@ -25,22 +26,35 @@ static void custom_recursive_directory_iterator(const fs::path& folder_path, sca
         return;
     }
 
-    for (const auto& entry : iterator)
+    for (; iterator != fs::directory_iterator(); iterator.increment(ec))
     {
-        if (entry.is_symlink())
+        const auto& entry = *iterator;
+        std::error_code loop_ec;
+
+        const fs::file_status status = entry.symlink_status(loop_ec);
+        if (loop_ec)
         {
+            items.unidentifiable_entries.push_back(entry.path());
             continue;
         }
 
-        if (entry.is_regular_file())
+        if (fs::is_symlink(status))
+        {
+            continue;
+        }
+        if (fs::is_regular_file(status))
         {
             items.files.push_back(entry);
         }
-
-        else if (entry.is_directory())
+        else if (fs::is_directory(status))
         {
             custom_recursive_directory_iterator(entry.path(), items);
         }
+    }
+
+    if (ec)
+    {
+        items.unreadable_directories.push_back(folder_path);
     }
 }
 
