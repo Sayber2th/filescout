@@ -88,6 +88,7 @@ int main(const int argc, char* argv[])
 
         std::ranges::sort(items.files);
         std::ranges::sort(items.unreadable_directories);
+        std::ranges::sort(items.unidentifiable_entries);
 
         print_printables(items);
     }

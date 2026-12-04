@@ -60,3 +60,34 @@ std::vector<search_match> find_matches(const std::filesystem::path& file_path, c
 
     return matches;
 }
+
+search_results search_files(const std::vector<std::filesystem::path> &file_paths, const std::string &search_query,
+    std::error_code &ec)
+{
+    search_results results;
+
+    ec.clear();
+    if (search_query.empty())
+    {
+        ec = std::make_error_code(std::errc::invalid_argument);
+        return results;
+    }
+
+    for (const auto& file_path : file_paths)
+    {
+        std::error_code file_ec;
+        std::vector<search_match> matches = find_matches(file_path, search_query, file_ec);
+
+        for (auto& match : matches)
+        {
+            results.matches.push_back(std::move(match));
+        }
+
+        if (file_ec)
+        {
+            results.failed_files.push_back(search_fail(file_path, file_ec));
+        }
+    }
+
+    return results;
+}
