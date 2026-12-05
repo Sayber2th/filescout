@@ -7,6 +7,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(filescout)
 
+target_compile_options(filescout
+        PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic)
+
 target_sources(filescout
         PRIVATE
         main.cpp
