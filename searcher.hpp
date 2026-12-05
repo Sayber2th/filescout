@@ -40,8 +40,7 @@ struct search_results
 // Results follow the order of the list and are not sorted internally.
 // An empty query sets ec to invalid_argument and returns empty results without opening any file.
 // A failure on an individual file does not set ec.
-// A file that can't be opened or fully read is added to failed_files with its path and error code and the search
-// continues through the rest of the files.
+// A file that can't be opened or fully read is added to failed_files with its path and error code and the search continues through the rest of the files.
 // Matches found before a read failure are kept, so a file can appear in both matches and failed_files.
 // A clear ec doesn't mean every file was searched, so callers must also check failed_files.
 [[nodiscard]] search_results search_files(
