@@ -18,6 +18,11 @@ enum class path_type
     unknown // Type could not be determined
 };
 
+constexpr int exit_match_or_ok = 0;
+constexpr int exit_no_match = 1;
+constexpr int exit_error = 2;
+
+
 static void print_usage(char* argv[])
 {
     std::cerr << "Please refer to the following command formats:\n"
@@ -31,21 +36,21 @@ static void check_user_syntax_error(const int argc, char* argv[])
     if (!argv[1])
     {
         print_usage(argv);
-        std::exit(1);
+        std::exit(exit_error);
     }
 
     if (std::string_view(argv[1]) != "scan" && std::string_view(argv[1]) != "search")
     {
         std::cerr << "Unidentified command used.\n";
         print_usage(argv);
-        std::exit(1);
+        std::exit(exit_error);
     }
 
     if ((std::string_view(argv[1]) == "scan" && argc != 3) || (std::string_view(argv[1]) == "search" && argc != 4))
     {
         std::cerr << "Wrong number of arguments provided.\n";
         print_usage(argv);
-        std::exit(1);
+        std::exit(exit_error);
     }
 }
 
@@ -135,7 +140,6 @@ int main(const int argc, char* argv[])
 
     const auto command = std::string_view(argv[1]);
     const fs::path target_path = argv[2];
-    const std::string search_query = std::string(argv[3]);
     std::error_code ec;
 
     /*Scan logic*/
@@ -146,7 +150,7 @@ int main(const int argc, char* argv[])
         if (ec)
         {
             std::cerr << "Cannot scan: " << target_path.string() << '\n' << ec.message() << '\n';
-            return 1;
+            return exit_error;
         }
 
         std::ranges::sort(items.files);
@@ -154,16 +158,22 @@ int main(const int argc, char* argv[])
         std::ranges::sort(items.unidentifiable_entries);
 
         print_scan_printables(items);
+
+        if (!items.unreadable_directories.empty() || !items.unidentifiable_entries.empty())
+        {
+            return exit_error;
+        }
     }
 
     /*Search logic*/
     else if (command == "search")
     {
+        const std::string search_query = std::string(argv[3]);
         if (search_query.empty())
         {
             std::cerr << "No search query provided.\n";
             print_usage(argv);
-            return 1;
+            return exit_error;
         }
 
         switch (determine_path_type(target_path, ec))
@@ -174,17 +184,21 @@ int main(const int argc, char* argv[])
 
                 if (ec)
                 {
+                    std::cerr << "Cannot search: " << target_path.string() << '\n' << ec.message() << '\n';
                     if (!matches.empty())
                     {
                         std::cerr << "File partially searched with following matches:\n";
                         print_matches(matches);
                     }
-                    std::cerr << "Cannot search: " << std::string(target_path) << '\n' << ec.message() << '\n';
-                    return 1;
+                    return exit_error;
                 }
 
-                print_matches(matches);
-                break;
+                if (!matches.empty())
+                {
+                    print_matches(matches);
+                    return exit_match_or_ok;
+                }
+                return exit_no_match;
             }
 
             case path_type::directory:
@@ -194,7 +208,7 @@ int main(const int argc, char* argv[])
                 if (ec)
                 {
                     std::cerr << "Cannot scan: " << target_path.string() << '\n' << ec.message() << '\n';
-                    return 1;
+                    return exit_error;
                 }
 
                 std::ranges::sort(items.files);
@@ -206,13 +220,21 @@ int main(const int argc, char* argv[])
                 if (ec)
                 {
                     std::cerr << "Cannot search: " << target_path.string() << '\n' << ec.message() << '\n';
-                    return 1;
+                    return exit_error;
                 }
 
                 print_matches(matches);
-                print_scan_failures(items);
-                print_search_fails(failed_files);
-                break;
+                if (!items.unreadable_directories.empty() || !items.unidentifiable_entries.empty() || !failed_files.empty())
+                {
+                    print_scan_failures(items);
+                    print_search_fails(failed_files);
+                    return exit_error;
+                }
+                if (matches.empty())
+                {
+                    return exit_no_match;
+                }
+                return exit_match_or_ok;
             }
 
             // Unidentifiable path type
@@ -220,7 +242,7 @@ int main(const int argc, char* argv[])
             {
                 std::cerr << "The specified path cannot be searched:\n"
                 << target_path.string() << '\n';
-                return 1;
+                return exit_error;
             }
 
             // Path type check failed
@@ -228,10 +250,10 @@ int main(const int argc, char* argv[])
             {
                 std::cerr << "Failed to check the path:\n"
                 << target_path.string() << '\n' << ec.message() << '\n';
-                return 1;
+                return exit_error;
             }
         }
     }
 
-    return 0;
+    return exit_match_or_ok;
 }
