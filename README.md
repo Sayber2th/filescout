@@ -92,3 +92,7 @@ This differs from `grep`, which searches binary files and then prints "binary fi
 5. Automated tests, and benchmarks plus a demo in this README
 
 There are no automated tests yet.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
