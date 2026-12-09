@@ -1,0 +1,94 @@
+# filescout
+
+A command-line file search tool in C++20 for Linux: it walks a directory tree and prints every line that contains a given piece of text, in the style of `grep -rn`.
+
+This is an academic portfolio project, built to practise concurrency, Linux development, algorithms and Qt. It is not meant as a replacement for tools like grep or ripgrep.
+
+**Status:** the single-threaded scanner, searcher and command-line interface are complete. Multithreading, indexing and a Qt GUI are planned (see [Roadmap](#roadmap)).
+
+## What this project demonstrates
+
+- **Modern C++ with careful error handling.** The core code uses `std::filesystem` and `std::error_code` throughout, never throws, and treats stream failures (including errors partway through reading a file) as results to report, not as crashes.
+- **A clean split between library and interface.** The scanner and searcher never print or exit. All output and exit codes live in `main.cpp`, so the same library can later serve both the command line and a Qt GUI.
+- **Unix-style behaviour.** Matches go to stdout, diagnostics go to stderr, and exit codes follow the `grep` convention, so the tool works in shell scripts.
+- **Deliberate, documented trade-offs.** For example, how binary files are detected and what that misses (see [Skipped files](#skipped-files)).
+- **Incremental development.** Small commits, one concern each, with the history showing the project growing step by step.
+
+## Building
+
+Requirements: Linux, a C++20 compiler and CMake 4.2 or newer. Built and tested with GCC 15.2 and CMake 4.2.3 on Ubuntu under WSL2.
+
+```
+git clone https://github.com/Sayber2th/filescout.git
+cd filescout
+cmake -S . -B build
+cmake --build build
+```
+
+The executable is `build/filescout`.
+
+## Usage
+
+```
+filescout scan <folder>
+filescout search <file or folder> <query>
+```
+
+**scan** prints the regular files under `<folder>`, one per line, sorted by path. Symlinks are not followed, so symlink loops cannot cause trouble.
+
+**search** looks through a single file, or every regular file under a folder, for `<query>` and prints each matching line as `path:line:text`:
+
+```
+$ filescout search ~/notes hello
+/home/omkar/notes/todo.txt:3:say hello to the team
+/home/omkar/notes/ideas.txt:12:hello world example
+```
+
+- The query is plain text, not a regular expression, and matching is case-sensitive.
+- Each matching line is printed once, even if the query appears in it several times.
+- Line numbers start at 1. A trailing `\r` is removed from each line, so files with Windows line endings print cleanly.
+- Folders or files that cannot be read are listed on stderr, and the search continues with the rest.
+
+## Skipped files
+
+filescout searches text only. A file is skipped, and not searched, if a NUL byte (`0x00`) appears in its first 4096 bytes. Skipped files are listed on stderr:
+
+```
+The following files are unsupported (binary or non-text encoding) and skipped:
+/tmp/binary_test/nul_early.bin
+/tmp/binary_test/utf16like.txt
+```
+
+What this covers and what it does not:
+
+- Executables, images, archives and most other binary formats are skipped.
+- UTF-16 and UTF-32 text is skipped too, because it contains NUL bytes for ordinary characters. Searching it would need decoding, which is not supported yet.
+- Only the first 4096 bytes are checked, so a file whose first NUL byte comes later is treated as text and searched in full.
+
+This differs from `grep`, which searches binary files and then prints "binary file matches". filescout never searches them, so a binary file containing the query is not reported as a hit. Skipping does not affect the exit code.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | `search`: at least one match and no errors. `scan`: completed with no errors. |
+| 1 | `search`: no matches and no errors (this includes the case where files were skipped). |
+| 2 | Any error: bad arguments, an empty query, an unreadable path, folders or files that could not be read, or entries that could not be identified. Reported even when matches were found. |
+
+## Project layout
+
+| File | Role |
+|------|------|
+| `scanner.hpp`, `scanner.cpp` | Walks a directory tree and collects files and problems. Never throws, never prints. |
+| `searcher.hpp`, `searcher.cpp` | Searches one file or a list of files. Never throws, never prints. |
+| `main.cpp` | Command-line parsing, output formatting and exit codes. |
+
+## Roadmap
+
+1. ~~Single-threaded scanner, searcher and CLI~~ (done)
+2. Thread pool with per-file work units, benchmarks against the single-threaded version, ThreadSanitizer runs
+3. Faster string search (Boyer-Moore or similar) and an inverted index saved to disk
+4. Qt GUI with a search box, results list, file preview, progress and cancel
+5. Automated tests, and benchmarks plus a demo in this README
+
+There are no automated tests yet.
