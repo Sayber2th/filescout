@@ -95,6 +95,30 @@ static void print_matches(const std::vector<search_match>& matches)
     }
 }
 
+static void print_search_fails(const std::vector<search_fail>& failed_files)
+{
+    if (!failed_files.empty())
+    {
+        std::cerr << "Failed to search the following files:\n";
+        for (const auto&[file_path, reason_ec] : failed_files)
+        {
+            std::cerr << file_path.string() << " : " << reason_ec.message() << '\n';
+        }
+    }
+}
+
+static void print_skipped_files(const std::vector<fs::path>& unsupported_files)
+{
+    if (!unsupported_files.empty())
+    {
+        std::cerr << "The following files are unsupported(binary or non-text encoding) and skipped:\n";
+        for (const auto& file_path : unsupported_files)
+        {
+            std::cerr << file_path.string() << '\n';
+        }
+    }
+}
+
 [[nodiscard]] static path_type determine_path_type(const fs::path& path, std::error_code& ec)
 {
     path_type type;
@@ -120,18 +144,6 @@ static void print_matches(const std::vector<search_match>& matches)
     }
 
     return type;
-}
-
-static void print_search_fails(const std::vector<search_fail>& failed_files)
-{
-    if (!failed_files.empty())
-    {
-        std::cerr << "Failed to search the following files:\n";
-        for (const auto&[file_path, reason_ec] : failed_files)
-        {
-            std::cerr << file_path.string() << " : " << reason_ec.message() << '\n';
-        }
-    }
 }
 
 int main(const int argc, char* argv[])
@@ -180,7 +192,8 @@ int main(const int argc, char* argv[])
         {
             case path_type::file:
             {
-                const std::vector<search_match> matches = find_matches(target_path, search_query, ec);
+                bool is_unsupported_file = false;
+                const std::vector<search_match> matches = find_matches(target_path, search_query, is_unsupported_file, ec);
 
                 if (ec)
                 {
@@ -198,6 +211,12 @@ int main(const int argc, char* argv[])
                     print_matches(matches);
                     return exit_match_or_ok;
                 }
+
+                if (is_unsupported_file)
+                {
+                    std::cerr << "The specified file is unsupported(binary or non-text encoding) and was skipped.\n";
+                }
+
                 return exit_no_match;
             }
 
@@ -215,7 +234,7 @@ int main(const int argc, char* argv[])
                 std::ranges::sort(items.unreadable_directories);
                 std::ranges::sort(items.unidentifiable_entries);
 
-                auto [matches, failed_files] = search_files(items.files, search_query, ec);
+                auto [matches, failed_files, unsupported_files] = search_files(items.files, search_query, ec);
 
                 if (ec)
                 {
@@ -224,6 +243,7 @@ int main(const int argc, char* argv[])
                 }
 
                 print_matches(matches);
+                print_skipped_files(unsupported_files);
                 if (!items.unreadable_directories.empty() || !items.unidentifiable_entries.empty() || !failed_files.empty())
                 {
                     print_scan_failures(items);

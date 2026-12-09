@@ -1,12 +1,19 @@
 #include <fstream>
 #include <system_error>
 #include <cerrno>
+#include <array>
+#include <algorithm>
+#include <ios>
 
 #include "searcher.hpp"
 
-std::vector<search_match> find_matches(const std::filesystem::path& file_path, const std::string& search_string, std::error_code& ec)
+constexpr std::size_t unsupported_file_sample_size = 4096;
+
+std::vector<search_match> find_matches(const std::filesystem::path& file_path, const std::string& search_string,
+    bool& skipped_unsupported_file, std::error_code& ec)
 {
     ec.clear();
+    skipped_unsupported_file = false;
 
     std::vector<search_match> matches;
     std::string line;
@@ -29,6 +36,40 @@ std::vector<search_match> find_matches(const std::filesystem::path& file_path, c
     }
 
     errno = 0;
+    std::array<char, unsupported_file_sample_size> buffer;
+    file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+    const std::streamsize bytes_read = file.gcount();
+
+    if (file.bad())
+    {
+        const int reason = errno;
+        ec.assign(reason != 0 ? reason : EIO, std::generic_category());
+        return matches;
+    }
+
+    // Binary detection is a heuristic: only the first 4096 bytes are sampled, so a NUL byte further in goes
+    // unnoticed and the file is searched as text. UTF-16 and UTF-32 text contains NUL bytes for ordinary
+    // characters, so those files are skipped too; searching them would need decoding.
+
+    const auto sample_end = buffer.begin() + bytes_read;
+    if (std::find(buffer.begin(), sample_end, '\0') != sample_end)
+    {
+        skipped_unsupported_file = true;
+        return matches;
+    }
+
+    file.clear();
+    errno = 0;
+    file.seekg(0);
+    if (file.fail())
+    {
+        const int reason = errno;
+        ec.assign(reason != 0 ? reason : EIO, std::generic_category());
+        return matches;
+    }
+
+    errno = 0;
+
     while (std::getline(file, line))
     {
         line_number ++;
@@ -75,12 +116,18 @@ search_results search_files(const std::vector<std::filesystem::path> &file_paths
 
     for (const auto& file_path : file_paths)
     {
+        bool is_unsupported_file = false;
         std::error_code file_ec;
-        std::vector<search_match> matches = find_matches(file_path, search_query, file_ec);
+        std::vector<search_match> matches = find_matches(file_path, search_query, is_unsupported_file, file_ec);
 
         for (auto& match : matches)
         {
             results.matches.push_back(std::move(match));
+        }
+
+        if (is_unsupported_file)
+        {
+            results.unsupported_files.push_back(file_path);
         }
 
         if (file_ec)

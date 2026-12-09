@@ -25,24 +25,29 @@ struct search_results
 {
     std::vector<search_match> matches;
     std::vector<search_fail> failed_files;
+    std::vector<std::filesystem::path> unsupported_files; //NUL byte in the first 4096 bytes (binary, UTF-16 or UTF-32)
 };
 
-// If reading a file fails halfway, the function stops, sets the error code 'ec' and returns a partial list of matches found.
-// An empty search string is an invalid argument: ec is set and the returned list is empty.
-// Callers must check ec even when the returned list is non-empty.
-// One trailing '\r' is removed from each line.
+// Searches one file and returns the first match on each line. One trailing '\r' is removed from each line.
+// If the file is skipped as unsupported (see below), 'skipped_unsupported_file' is true, the returned list is
+// empty and 'ec' is clear. This is not an error.
+// If reading fails halfway, the function stops, sets 'ec' and returns the matches found so far.
+// An empty search string is an invalid argument: 'ec' is set and the returned list is empty.
+// Callers must check both 'ec' and 'skipped_unsupported_file', whether or not the returned list is empty.
+// A file is unsupported when a NUL byte appears in its first 4096 bytes.
 [[nodiscard]] std::vector<search_match> find_matches(
     const std::filesystem::path& file_path,
     const std::string& search_string,
+    bool& skipped_unsupported_file,
     std::error_code& ec);
 
-// Searches each file in the given list for the query.
-// Results follow the order of the list and are not sorted internally.
-// An empty query sets ec to invalid_argument and returns empty results without opening any file.
-// A failure on an individual file does not set ec.
-// A file that can't be opened or fully read is added to failed_files with its path and error code and the search continues through the rest of the files.
-// Matches found before a read failure are kept, so a file can appear in both matches and failed_files.
-// A clear ec doesn't mean every file was searched, so callers must also check failed_files.
+// Searches each file in the list for the query. Results follow the order of the list and are not sorted.
+// An empty query sets 'ec' to invalid_argument and returns empty results without opening any file.
+// Failures on individual files do not set 'ec'. A file that can't be opened or fully read goes into
+// failed_files with its error code, and the search continues. Matches found before a read failure are kept,
+// so a file can appear in both matches and failed_files.
+// A file skipped as unsupported (see find_matches) goes into unsupported_files, not failed_files.
+// A clear 'ec' doesn't mean every file was searched, so callers must also check failed_files and unsupported_files.
 [[nodiscard]] search_results search_files(
     const std::vector<std::filesystem::path>& file_paths,
     const std::string& search_query,
