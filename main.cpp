@@ -111,7 +111,7 @@ static void print_skipped_files(const std::vector<fs::path>& unsupported_files)
 {
     if (!unsupported_files.empty())
     {
-        std::cerr << "The following files are unsupported(binary or non-text encoding) and skipped:\n";
+        std::cerr << "The following files are unsupported (binary or non-text encoding) and skipped:\n";
         for (const auto& file_path : unsupported_files)
         {
             std::cerr << file_path.string() << '\n';
@@ -214,7 +214,7 @@ int main(const int argc, char* argv[])
 
                 if (is_unsupported_file)
                 {
-                    std::cerr << "The specified file is unsupported(binary or non-text encoding) and was skipped.\n";
+                    std::cerr << "The specified file is unsupported (binary or non-text encoding) and was skipped.\n";
                 }
 
                 return exit_no_match;
