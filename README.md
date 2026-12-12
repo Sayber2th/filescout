@@ -65,7 +65,7 @@ What this covers and what it does not:
 - UTF-16 and UTF-32 text is skipped too, because it contains NUL bytes for ordinary characters. Searching it would need decoding, which is not supported yet.
 - Only the first 4096 bytes are checked, so a file whose first NUL byte comes later is treated as text and searched in full.
 
-This differs from `grep`, which searches binary files and then prints "binary file matches". filescout never searches them, so a binary file containing the query is not reported as a hit. Skipping does not affect the exit code.
+This differs from `grep`, which searches binary files and then prints "binary file matches". filescout never searches them, so a binary file containing the query is not reported as a hit. Skipping does not affect the exit code. Searching a project folder usually lists files from `.git` and `build`, so the list can be long. The full list is always printed, since filescout is a test and benchmark tool and has no output options.
 
 ## Exit codes
 
