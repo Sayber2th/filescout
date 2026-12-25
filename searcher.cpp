@@ -4,6 +4,8 @@
 #include <array>
 #include <algorithm>
 #include <ios>
+#include <utility>
+#include <atomic>
 
 #include "searcher.hpp"
 
@@ -102,20 +104,18 @@ std::vector<search_match> find_matches(const std::filesystem::path& file_path, c
     return matches;
 }
 
-search_results search_files(const std::vector<std::filesystem::path> &file_paths, const std::string &search_query,
-    std::error_code &ec)
+static void search_multiple_files(
+    const std::vector<std::filesystem::path>& file_paths,
+    const std::string &search_query,
+    search_results& results,
+    std::atomic<size_t>& file_paths_index)
 {
-    search_results results;
-
-    ec.clear();
-    if (search_query.empty())
+    while (true)
     {
-        ec = std::make_error_code(std::errc::invalid_argument);
-        return results;
-    }
+        const std::size_t local_file_paths_index = file_paths_index++;
+        if (local_file_paths_index >= file_paths.size()) break; // Break the loop if all files have been processed
 
-    for (const auto& file_path : file_paths)
-    {
+        const std::filesystem::path& file_path = file_paths.at(local_file_paths_index);
         bool is_unsupported_file = false;
         std::error_code file_ec;
         std::vector<search_match> matches = find_matches(file_path, search_query, is_unsupported_file, file_ec);
@@ -135,6 +135,22 @@ search_results search_files(const std::vector<std::filesystem::path> &file_paths
             results.failed_files.push_back(search_fail(file_path, file_ec));
         }
     }
+}
+
+search_results search_files(const std::vector<std::filesystem::path> &file_paths, const std::string &search_query,
+    std::error_code &ec)
+{
+    search_results results;
+
+    ec.clear();
+    if (search_query.empty())
+    {
+        ec = std::make_error_code(std::errc::invalid_argument);
+        return results;
+    }
+
+    std::atomic<size_t> file_paths_index = 0;
+    search_multiple_files(file_paths, search_query, results, file_paths_index);
 
     return results;
 }
