@@ -41,7 +41,9 @@ struct search_results
     bool& skipped_unsupported_file,
     std::error_code& ec);
 
-// Searches each file in the list for the query. Results follow the order of the list and are not sorted.
+// Searches each file in the list for the query.
+// results.matches is sorted by file path in ascending order, then by the entry line number.
+// results.unsupported_files and results.failed_files are sorted only by file path.
 // An empty query sets 'ec' to invalid_argument and returns empty results without opening any file.
 // Failures on individual files do not set 'ec'. A file that can't be opened or fully read goes into
 // failed_files with its error code, and the search continues. Matches found before a read failure are kept,

@@ -4,7 +4,7 @@ A command-line file search tool in C++20 for Linux: it walks a directory tree an
 
 This is an academic portfolio project, built to practise concurrency, Linux development, algorithms and Qt. It is not meant as a replacement for tools like grep or ripgrep.
 
-**Status:** the single-threaded scanner, searcher and command-line interface are complete. Multithreading, indexing and a Qt GUI are planned (see [Roadmap](#roadmap)).
+**Status:** the scanner, searcher and command-line interface are complete. The searcher performs multithreaded file search. The other components are single-threaded. Indexing and a Qt GUI are planned (see [Roadmap](#roadmap)).
 
 ## What this project demonstrates
 
@@ -66,6 +66,13 @@ What this covers and what it does not:
 - Only the first 4096 bytes are checked, so a file whose first NUL byte comes later is treated as text and searched in full.
 
 This differs from `grep`, which searches binary files and then prints "binary file matches". filescout never searches them, so a binary file containing the query is not reported as a hit. Skipping does not affect the exit code. Searching a project folder usually lists files from `.git` and `build`, so the list can be long. The full list is always printed, since filescout is a test and benchmark tool and has no output options.
+
+## Multithreading
+
+- Search runs on several threads, as many as the hardware reports, or 1 if it reports none.
+- The threads are created for each search. A persistent pool is planned.
+- Results are collected under a mutex and sorted, so output is the same from run to run.
+- Directory scanning is still single-threaded.
 
 ## Exit codes
 

@@ -1,3 +1,5 @@
+#include "searcher.hpp"
+
 #include <fstream>
 #include <system_error>
 #include <cerrno>
@@ -6,8 +8,10 @@
 #include <ios>
 #include <utility>
 #include <atomic>
-
-#include "searcher.hpp"
+#include <mutex>
+#include <functional>
+#include <thread>
+#include <tuple>
 
 constexpr std::size_t unsupported_file_sample_size = 4096;
 
@@ -108,7 +112,8 @@ static void search_multiple_files(
     const std::vector<std::filesystem::path>& file_paths,
     const std::string &search_query,
     search_results& results,
-    std::atomic<size_t>& file_paths_index)
+    std::atomic<size_t>& file_paths_index,
+    std::mutex& search_mutex)
 {
     while (true)
     {
@@ -120,6 +125,7 @@ static void search_multiple_files(
         std::error_code file_ec;
         std::vector<search_match> matches = find_matches(file_path, search_query, is_unsupported_file, file_ec);
 
+        std::lock_guard<std::mutex> search_lock(search_mutex);
         for (auto& match : matches)
         {
             results.matches.push_back(std::move(match));
@@ -137,6 +143,16 @@ static void search_multiple_files(
     }
 }
 
+static void sort_results(search_results& results)
+{
+    std::ranges::sort(results.matches,
+        {},
+        [](const search_match& match) { return std::tie(match.file_path, match.line_number); });
+
+    std::ranges::sort(results.failed_files, {}, &search_fail::file_path);
+    std::ranges::sort(results.unsupported_files);
+}
+
 search_results search_files(const std::vector<std::filesystem::path> &file_paths, const std::string &search_query,
     std::error_code &ec)
 {
@@ -149,8 +165,27 @@ search_results search_files(const std::vector<std::filesystem::path> &file_paths
         return results;
     }
 
+    const unsigned int reported = std::thread::hardware_concurrency();
+    const unsigned int thread_count = reported == 0 ?  1 : reported;
+
     std::atomic<size_t> file_paths_index = 0;
-    search_multiple_files(file_paths, search_query, results, file_paths_index);
+    std::vector<std::thread> workers;
+    std::mutex search_mutex;
+    for (unsigned int i = 0; i < thread_count; i++)
+    {
+        workers.emplace_back(search_multiple_files,
+            std::cref(file_paths),
+            std::cref(search_query),
+            std::ref(results),
+            std::ref(file_paths_index),
+            std::ref(search_mutex));
+    }
+    for (std::thread& worker : workers)
+    {
+        worker.join();
+    }
+
+    sort_results(results);
 
     return results;
 }
