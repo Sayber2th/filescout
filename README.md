@@ -74,6 +74,25 @@ This differs from `grep`, which searches binary files and then prints "binary fi
 - Results are collected under a mutex and sorted, so output is the same from run to run.
 - Directory scanning is still single-threaded.
 
+
+## Benchmark
+
+Searching a directory first scans it, then searches each file for the query. This benchmarks the time for performing a search on a large directory of about 2.2 GB and compares two versions of the program. One with parallel file searching (commit 4f75a66), the other entirely single-threaded (commit 455defc). The whole search command completes about 2.9 times faster with multithreaded file searching than with single-threaded searching.
+
+| Warm runs(approx) | Single-threaded (commit 455defc) | Multithreaded (commit 4f75a66) |
+|---|---|---|
+|   Whole command|   2.81 s|   0.97 s|
+|   Scan (serial in both) |   0.63 s|   0.63 s|
+|   Everything else (mostly searching) |   2.18 s|   0.34 s|
+
+
+- Data: Linux kernel source, 2.2 GB, about 98,000 files (commit a79543c10)
+- Search query: mutex_lock, 25,295 matching lines
+- Build: Release, GCC 15.2
+- Machine: Asus TUF A15 with AMD Ryzen 7 7435HS, WSL2 with 12 processors and 8 GB, 12 search threads
+- Method: warm cache, median of 3 runs, output sent to /dev/null
+- Caveat: the directory scan is still single-threaded and takes about 0.63 s of the 0.97 s
+
 ## Exit codes
 
 | Code | Meaning |
