@@ -171,15 +171,28 @@ search_results search_files(const std::vector<std::filesystem::path> &file_paths
     std::atomic<size_t> file_paths_index = 0;
     std::vector<std::thread> workers;
     std::mutex search_mutex;
-    for (unsigned int i = 0; i < thread_count; i++)
+
+    try
     {
-        workers.emplace_back(search_multiple_files,
-            std::cref(file_paths),
-            std::cref(search_query),
-            std::ref(results),
-            std::ref(file_paths_index),
-            std::ref(search_mutex));
+        for (unsigned int i = 0; i < thread_count; i++)
+        {
+            workers.emplace_back(search_multiple_files,
+                std::cref(file_paths),
+                std::cref(search_query),
+                std::ref(results),
+                std::ref(file_paths_index),
+                std::ref(search_mutex));
+        }
     }
+    catch (const std::system_error&) // Starting a thread failed at some point
+    {
+        if (workers.empty())
+        {
+            search_multiple_files(file_paths, search_query, results, file_paths_index, search_mutex);
+            results.did_single_threaded_fallback = true;
+        }
+    }
+
     for (std::thread& worker : workers)
     {
         worker.join();

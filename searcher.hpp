@@ -26,6 +26,7 @@ struct search_results
     std::vector<search_match> matches;
     std::vector<search_fail> failed_files;
     std::vector<std::filesystem::path> unsupported_files; //NUL byte in the first 4096 bytes (binary, UTF-16 or UTF-32)
+    bool did_single_threaded_fallback = false; // Did search_files fall back to single threaded search
 };
 
 // Searches one file and returns the first match on each line. One trailing '\r' is removed from each line.
@@ -50,6 +51,8 @@ struct search_results
 // so a file can appear in both matches and failed_files.
 // A file skipped as unsupported (see find_matches) goes into unsupported_files, not failed_files.
 // A clear 'ec' doesn't mean every file was searched, so callers must also check failed_files and unsupported_files.
+// If no thread was started, it falls back to single threaded search and sets 'did_single_threaded_fallback' to true,
+// and callers can check that variable for additional information.
 [[nodiscard]] search_results search_files(
     const std::vector<std::filesystem::path>& file_paths,
     const std::string& search_query,

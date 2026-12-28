@@ -234,12 +234,17 @@ int main(const int argc, char* argv[])
                 std::ranges::sort(items.unreadable_directories);
                 std::ranges::sort(items.unidentifiable_entries);
 
-                auto [matches, failed_files, unsupported_files] = search_files(items.files, search_query, ec);
+                auto [matches, failed_files, unsupported_files, did_single_threaded_fallback] = search_files(items.files, search_query, ec);
 
                 if (ec)
                 {
                     std::cerr << "Cannot search: " << target_path.string() << '\n' << ec.message() << '\n';
                     return exit_error;
+                }
+
+                if (did_single_threaded_fallback)
+                {
+                    std::cerr << "File search had to fall back to single threaded search\n";
                 }
 
                 print_matches(matches);

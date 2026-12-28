@@ -8,7 +8,7 @@ This is an academic portfolio project, built to practise concurrency, Linux deve
 
 ## What this project demonstrates
 
-- **Modern C++ with careful error handling.** The core code uses `std::filesystem` and `std::error_code` throughout, never throws, and treats stream failures (including errors partway through reading a file) as results to report, not as crashes.
+- **Modern C++ with careful error handling.** The core code uses `std::filesystem` and `std::error_code` throughout and treats stream failures (including errors partway through reading a file) as results to report, not as crashes. If threads fail to start, the search still completes.
 - **A clean split between library and interface.** The scanner and searcher never print or exit. All output and exit codes live in `main.cpp`, so the same library can later serve both the command line and a Qt GUI.
 - **Unix-style behaviour.** Matches go to stdout, diagnostics go to stderr, and exit codes follow the `grep` convention, so the tool works in shell scripts.
 - **Deliberate, documented trade-offs.** For example, how binary files are detected and what that misses (see [Skipped files](#skipped-files)).
@@ -48,6 +48,7 @@ $ filescout search ~/notes hello
 - Each matching line is printed once, even if the query appears in it several times.
 - Line numbers start at 1. A trailing `\r` is removed from each line, so files with Windows line endings print cleanly.
 - Folders or files that cannot be read are listed on stderr, and the search continues with the rest.
+- If the program falls back to single-threaded search, it prints a message on stderr.
 
 ## Skipped files
 
@@ -72,6 +73,8 @@ This differs from `grep`, which searches binary files and then prints "binary fi
 - Search runs on several threads, as many as the hardware reports, or 1 if it reports none.
 - The threads are created for each search. A persistent pool is planned.
 - Results are collected under a mutex and sorted, so output is the same from run to run.
+- If only some of the requested number of threads can be started, the search continues with those.
+- In case no thread was started due to failure, the program falls back to single-threaded search.
 - Directory scanning is still single-threaded.
 
 
@@ -105,8 +108,8 @@ Searching a directory first scans it, then searches each file for the query. Thi
 
 | File | Role |
 |------|------|
-| `scanner.hpp`, `scanner.cpp` | Walks a directory tree and collects files and problems. Never throws, never prints. |
-| `searcher.hpp`, `searcher.cpp` | Searches one file or a list of files. Never throws, never prints. |
+| `scanner.hpp`, `scanner.cpp` | Walks a directory tree and collects files and problems. Never prints. |
+| `searcher.hpp`, `searcher.cpp` | Searches one file or a list of files. Never prints. |
 | `main.cpp` | Command-line parsing, output formatting and exit codes. |
 
 ## Roadmap
