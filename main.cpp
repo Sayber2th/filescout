@@ -278,9 +278,8 @@ int main(const int argc, char* argv[])
 
                 {
                     #ifdef FILESCOUT_TIMING
-                    time_capture sort_capture("sort scanned files");
+                    time_capture sort_scan_errors_capture("sort scan errors");
                     #endif
-                    std::ranges::sort(items.files);
                     std::ranges::sort(items.unreadable_directories);
                     std::ranges::sort(items.unidentifiable_entries);
                 }
