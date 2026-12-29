@@ -4,8 +4,10 @@
 #include <vector>
 #include <cstdlib>
 #include <system_error>
+#include <string>
 #include <string_view>
 #include <chrono>
+#include <utility>
 
 #include "scanner.hpp"
 #include "searcher.hpp"
