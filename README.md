@@ -91,21 +91,21 @@ This differs from `grep`, which searches binary files and then prints "binary fi
 
 ## Benchmark
 
-Searching a directory first scans it, then searches each file for the query. This benchmarks the time for performing a search on a large directory of about 2.2 GB and compares two versions of the program. One with parallel file searching (commit 4f75a66), the other entirely single-threaded (commit 455defc). The whole search command completes about 2.9 times faster with multithreaded file searching than with single-threaded searching.
+Searching a directory first scans it, then searches each file for the query. This benchmarks the time for performing a search on a large directory of about 2.2 GB and compares the times for single-threaded and 12 thread multithreaded runs. For the 1 thread run the thread_count was temporarily edited to 1. The whole search command completes about 3.6 times faster with multithreaded file searching than with single-threaded searching. The directory search alone completes about 7.4 times faster than a single threaded run.
 
-| Warm runs(approx) | Single-threaded (commit 455defc) | Multithreaded (commit 4f75a66) |
-|---|---|---|
-|   Whole command|   2.81 s|   0.97 s|
-|   Scan (serial in both) |   0.63 s|   0.63 s|
-|   Everything else (mostly searching) |   2.18 s|   0.34 s|
+| Warm runs (median of 5) | Single-threaded | Multithreaded (12 threads) | Speedup|
+|---|---|---|---|
+|   Whole program|   2732 ms|   758 ms|   3.6x  |
+|   Scan directory|   415 ms|   423 ms|   none (serial)  |
+|   Search directory |   2304 ms|   312 ms|   7.4x|
 
 
 - Data: Linux kernel source, 2.2 GB, about 98,000 files (commit a79543c10)
 - Search query: mutex_lock, 25,295 matching lines
-- Build: Release, GCC 15.2
-- Machine: Asus TUF A15 with AMD Ryzen 7 7435HS, WSL2 with 12 processors and 8 GB, 12 search threads
-- Method: warm cache, median of 3 runs, output sent to /dev/null
-- Caveat: the directory scan is still single-threaded and takes about 0.63 s of the 0.97 s
+- Build: Release, Commit 02a63b9, GCC 15.2, using option FILESCOUT_TIMING=ON
+- Machine: Asus TUF A15 with AMD Ryzen 7 7435HS, WSL2 with 12 processors and 8 GB ram
+- Method: warm cache, median of 5 runs, output sent to /dev/null
+- Caveat: the directory scan is still single-threaded and takes about 423 of 758 ms.
 
 ## Exit codes
 
