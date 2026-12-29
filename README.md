@@ -21,7 +21,7 @@ Requirements: Linux, a C++20 compiler and CMake 4.2 or newer. Built and tested w
 ```
 git clone https://github.com/Sayber2th/filescout.git
 cd filescout
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
