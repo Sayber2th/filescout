@@ -15,11 +15,11 @@ target_compile_options(filescout
 
 target_sources(filescout
         PRIVATE
-        main.cpp
-        scanner.hpp
-        scanner.cpp
-        searcher.hpp
-        searcher.cpp)
+        src/main.cpp
+        src/scanner.hpp
+        src/scanner.cpp
+        src/searcher.hpp
+        src/searcher.cpp)
 
 option(FILESCOUT_TIMING "Turn this on to view program time breakdown" OFF)
 

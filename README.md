@@ -88,7 +88,6 @@ This differs from `grep`, which searches binary files and then prints "binary fi
 - In case no thread was started due to failure, the program falls back to single-threaded search.
 - Directory scanning is still single-threaded.
 
-
 ## Benchmark
 
 Searching a directory first scans it, then searches each file for the query. This benchmarks the time for performing a search on a large directory of about 2.2 GB and compares the times for single-threaded and 12 thread multithreaded runs. For the 1 thread run the thread_count was temporarily edited to 1. The whole search command completes about 3.6 times faster with multithreaded file searching than with single-threaded searching. The directory search alone completes about 7.4 times faster than a single threaded run.
@@ -119,9 +118,9 @@ Searching a directory first scans it, then searches each file for the query. Thi
 
 | File | Role |
 |------|------|
-| `scanner.hpp`, `scanner.cpp` | Walks a directory tree and collects files and problems. Never prints. |
-| `searcher.hpp`, `searcher.cpp` | Searches one file or a list of files. Never prints. |
-| `main.cpp` | Command-line parsing, output formatting and exit codes. |
+| `src/scanner.hpp`, `src/scanner.cpp` | Walks a directory tree and collects files and problems. Never prints. |
+| `src/searcher.hpp`, `src/searcher.cpp` | Searches one file or a list of files. Never prints. |
+| `src/main.cpp` | Command-line parsing, output formatting and exit codes. |
 
 ## Roadmap
 
