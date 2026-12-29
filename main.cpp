@@ -5,11 +5,13 @@
 #include <cstdlib>
 #include <system_error>
 #include <string_view>
+#include <chrono>
 
 #include "scanner.hpp"
 #include "searcher.hpp"
 
 namespace fs = std::filesystem;
+namespace cn = std::chrono;
 
 enum class path_type
 {
@@ -21,6 +23,23 @@ enum class path_type
 constexpr int exit_match_or_ok = 0;
 constexpr int exit_no_match = 1;
 constexpr int exit_error = 2;
+
+struct time_capture
+{
+    std::string what;
+    cn::time_point<cn::steady_clock> start;
+
+    explicit time_capture(std::string what_time_capture)
+        : what(std::move(what_time_capture)), start(cn::steady_clock::now())
+    {
+    }
+    ~time_capture()
+    {
+        const cn::time_point<cn::steady_clock> end = cn::steady_clock::now();
+        cn::duration<double, std::milli> task_duration = end - start;
+        std::clog << "Time to " << what << ": " <<  task_duration << '\n';
+    }
+};
 
 
 static void print_usage(char* argv[])
@@ -148,6 +167,10 @@ static void print_skipped_files(const std::vector<fs::path>& unsupported_files)
 
 int main(const int argc, char* argv[])
 {
+    #ifdef FILESCOUT_TIMING
+    time_capture main_capture("complete program");
+    #endif
+
     check_user_syntax_error(argc, argv);
 
     const auto command = std::string_view(argv[1]);
@@ -157,7 +180,14 @@ int main(const int argc, char* argv[])
     /*Scan logic*/
     if (command == "scan")
     {
-        scanned_items items = scan_directory(target_path, ec);
+        scanned_items items;
+
+        {
+            #ifdef FILESCOUT_TIMING
+            time_capture scan_directory_capture("scan directory");
+            #endif
+            items = scan_directory(target_path, ec);
+        }
 
         if (ec)
         {
@@ -165,11 +195,21 @@ int main(const int argc, char* argv[])
             return exit_error;
         }
 
-        std::ranges::sort(items.files);
-        std::ranges::sort(items.unreadable_directories);
-        std::ranges::sort(items.unidentifiable_entries);
+        {
+            #ifdef FILESCOUT_TIMING
+            time_capture sort_capture("sort scanned files");
+            #endif
+            std::ranges::sort(items.files);
+            std::ranges::sort(items.unreadable_directories);
+            std::ranges::sort(items.unidentifiable_entries);
+        }
 
-        print_scan_printables(items);
+        {
+            #ifdef FILESCOUT_TIMING
+            time_capture scan_print_capture("print scanned files");
+            #endif
+            print_scan_printables(items);
+        }
 
         if (!items.unreadable_directories.empty() || !items.unidentifiable_entries.empty())
         {
@@ -222,7 +262,13 @@ int main(const int argc, char* argv[])
 
             case path_type::directory:
             {
-                scanned_items items = scan_directory(target_path, ec);
+                scanned_items items;
+                {
+                    #ifdef FILESCOUT_TIMING
+                    time_capture scan_capture("scan directory");
+                    #endif
+                    items = scan_directory(target_path, ec);
+                }
 
                 if (ec)
                 {
@@ -230,11 +276,22 @@ int main(const int argc, char* argv[])
                     return exit_error;
                 }
 
-                std::ranges::sort(items.files);
-                std::ranges::sort(items.unreadable_directories);
-                std::ranges::sort(items.unidentifiable_entries);
+                {
+                    #ifdef FILESCOUT_TIMING
+                    time_capture sort_capture("sort scanned files");
+                    #endif
+                    std::ranges::sort(items.files);
+                    std::ranges::sort(items.unreadable_directories);
+                    std::ranges::sort(items.unidentifiable_entries);
+                }
 
-                auto [matches, failed_files, unsupported_files, did_single_threaded_fallback] = search_files(items.files, search_query, ec);
+                search_results results;
+                {
+                    #ifdef FILESCOUT_TIMING
+                    time_capture search_directory_capture("search directory");
+                    #endif
+                    results = search_files(items.files, search_query, ec);
+                }
 
                 if (ec)
                 {
@@ -242,20 +299,26 @@ int main(const int argc, char* argv[])
                     return exit_error;
                 }
 
-                if (did_single_threaded_fallback)
+                if (results.did_single_threaded_fallback)
                 {
                     std::cerr << "File search had to fall back to single threaded search\n";
                 }
 
-                print_matches(matches);
-                print_skipped_files(unsupported_files);
-                if (!items.unreadable_directories.empty() || !items.unidentifiable_entries.empty() || !failed_files.empty())
                 {
-                    print_scan_failures(items);
-                    print_search_fails(failed_files);
-                    return exit_error;
+                    #ifdef FILESCOUT_TIMING
+                    time_capture print_search_capture("print search results");
+                    #endif
+                    print_matches(results.matches);
+                    print_skipped_files(results.unsupported_files);
+                    if (!items.unreadable_directories.empty() || !items.unidentifiable_entries.empty() || !results.failed_files.empty())
+                    {
+                        print_scan_failures(items);
+                        print_search_fails(results.failed_files);
+                        return exit_error;
+                    }
                 }
-                if (matches.empty())
+
+                if (results.matches.empty())
                 {
                     return exit_no_match;
                 }

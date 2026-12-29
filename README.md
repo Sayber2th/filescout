@@ -27,6 +27,17 @@ cmake --build build
 
 The executable is `build/filescout`.
 
+### Timing breakdown
+
+To see how long the main sections of the program take, turn on the `FILESCOUT_TIMING` option, which is off by default:
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFILESCOUT_TIMING=ON
+cmake --build build
+```
+
+The timings are printed to stderr in milliseconds, so they don't mix with the results on stdout. CMake remembers the option in the build folder. To turn it off again, configure with `-DFILESCOUT_TIMING=OFF` and rebuild.
+
 ## Usage
 
 ```

@@ -20,3 +20,9 @@ target_sources(filescout
         scanner.cpp
         searcher.hpp
         searcher.cpp)
+
+option(FILESCOUT_TIMING "Turn this on to view program time breakdown" OFF)
+
+if(FILESCOUT_TIMING)
+    target_compile_definitions(filescout PRIVATE FILESCOUT_TIMING)
+endif()
