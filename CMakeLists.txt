@@ -19,7 +19,9 @@ target_sources(filescout
         src/scanner.hpp
         src/scanner.cpp
         src/searcher.hpp
-        src/searcher.cpp)
+        src/searcher.cpp
+        src/thread_pool.hpp
+        src/thread_pool.cpp)
 
 option(FILESCOUT_TIMING "Turn this on to view program time breakdown" OFF)
 
